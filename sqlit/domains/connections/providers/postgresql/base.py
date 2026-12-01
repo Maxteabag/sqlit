@@ -128,11 +128,24 @@ class PostgresBaseAdapter(CursorBasedAdapter):
         return f'"{escaped}"'
 
     def quote_literal(self, value: Any) -> str:
-        """Render text independently of PostgreSQL backslash-string settings."""
+        """Render text independently of PostgreSQL backslash-string settings.
+
+        Uses a dollar-quoted string: its body is taken verbatim (no backslash
+        or quote escaping), and it stays an *untyped* literal, so PostgreSQL
+        coerces it to the column type (uuid, integer, date, ...). An
+        expression such as convert_from(...) would be typed text and fail
+        with "operator does not exist: uuid = text".
+        """
         if not isinstance(value, str):
             return super().quote_literal(value)
-        encoded = value.encode("utf-8").hex()
-        return f"convert_from(decode('{encoded}', 'hex'), 'UTF8')"
+        n = 0
+        while True:
+            tag = f"$sqlit{n or ''}$"
+            # The body ends at the first occurrence of the tag, including one
+            # formed by the value's tail plus the closing tag.
+            if f"{value}{tag}".find(tag) == len(value):
+                return f"{tag}{value}{tag}"
+            n += 1
 
     def format_autocomplete_identifier(self, name: str) -> str:
         """Quote autocomplete identifiers that PostgreSQL would otherwise fold."""

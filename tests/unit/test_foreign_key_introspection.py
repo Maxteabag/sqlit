@@ -193,9 +193,17 @@ class TestBuildFkNavigationQuery:
             value=value,
             ref_schema="public",
         )
-        literal = f"convert_from(decode('{value.encode('utf-8').hex()}', 'hex'), 'UTF8')"
+        literal = f"$sqlit${value}$sqlit$"
 
         assert q == f'SELECT * FROM "public"."users" WHERE "external_id" = {literal} LIMIT 100'
+
+    def test_postgres_string_literal_avoids_tag_collisions(self):
+        from sqlit.domains.connections.providers.postgresql.adapter import PostgreSQLAdapter
+
+        adapter = PostgreSQLAdapter()
+        assert adapter.quote_literal("a$sqlit$b") == "$sqlit1$a$sqlit$b$sqlit1$"
+        assert adapter.quote_literal("ends$sqlit") == "$sqlit1$ends$sqlit$sqlit1$"
+        assert adapter.quote_literal("") == "$sqlit$$sqlit$"
 
     def test_sql_server_uses_bit_and_binary_literals(self):
         from sqlit.domains.connections.providers.mssql.adapter import SQLServerAdapter
