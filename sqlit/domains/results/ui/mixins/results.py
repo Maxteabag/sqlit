@@ -1236,11 +1236,19 @@ class ResultsMixin:
             self._push_navigation_history()
 
         def run_navigation() -> None:
+            # Loading text into the editor focuses it; navigation is driven
+            # from the results pane, so keep the user there.
+            try:
+                results_focused = self.results_table.has_focus
+            except Exception:
+                results_focused = False
             load_unsaved = getattr(self, "_load_unsaved_query_text", None)
             if callable(load_unsaved):
                 load_unsaved(query)
             else:
                 self.query_input.text = query
+            if results_focused:
+                self.results_table.focus()
             if hasattr(self, "_query_target_database"):
                 self._query_target_database = database
             action_execute = getattr(self, "action_execute_query", None)

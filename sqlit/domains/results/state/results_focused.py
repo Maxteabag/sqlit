@@ -25,7 +25,7 @@ class ResultsFocusedState(State):
         self.allows(
             "navigate_back",
             lambda app: app.has_navigation_history,
-            key="b",
+            key="^o",
             label="Back",
             help="Back to the results before the last FK jump",
         )
@@ -115,7 +115,7 @@ class ResultsFocusedState(State):
             if app.has_navigation_history:
                 left.append(
                     DisplayBinding(
-                        key=resolve_display_key("navigate_back") or "b",
+                        key=resolve_display_key("navigate_back") or "^o",
                         label="Back",
                         action="navigate_back",
                     )

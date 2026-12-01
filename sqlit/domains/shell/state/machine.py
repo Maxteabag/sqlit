@@ -345,7 +345,7 @@ class UIStateMachine:
         s.binding(k("toggle_result_section", "z"), "Collapse/expand result")
         s.binding(k("navigate_fk", "o"), "Open row referenced by foreign key")
         s.binding(k("navigate_referrers", "O"), "Show rows referencing this row")
-        s.binding(k("navigate_back", "b"), "Back to results before the last jump")
+        s.binding(k("navigate_back", "^o"), "Back to results before the last jump")
         results_yank = k("results_yank_leader_key", "y")
         s.subsection(f"Copy Menu ({results_yank}):")
         s.binding(f"{results_yank}{lk('cell', 'ry', 'c')}", "Copy cell")
