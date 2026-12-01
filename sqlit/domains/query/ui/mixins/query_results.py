@@ -364,6 +364,9 @@ class QueryResultsMixin:
             if callable(prime):
                 prime(table_info)
         self._pending_result_table_info = None
+        restore = getattr(self, "_consume_pending_cursor_restore", None)
+        if callable(restore):
+            restore()
 
     def _display_non_query_result(self: QueryMixinHost, affected: int, elapsed_ms: float) -> None:
         """Display non-query result (called on main thread)."""
@@ -383,6 +386,7 @@ class QueryResultsMixin:
         """Display query error (called on main thread)."""
         self._cancel_results_render()
         self._pending_result_table_info = None
+        self._pending_cursor_restore = None
         # notify(severity="error") handles displaying the error in results via _show_error_in_results
         self.notify(f"Query error: {error_message}", severity="error")
 

@@ -16,6 +16,9 @@ MIN_TIMER_DELAY_S = 0.001
 FK_NAVIGATION_DEFAULT_LIMIT = 100
 
 
+NAVIGATION_HISTORY_LIMIT = 50
+
+
 def build_fk_navigation_query(
     *,
     adapter: Any,
@@ -1159,16 +1162,93 @@ class ResultsMixin:
             ref_database=ref_database,
         )
 
+    def _push_navigation_history(self: ResultsMixinHost) -> None:
+        """Remember the current query, results context and cursor before a jump."""
+        table, _columns, _rows, stacked = self._get_active_results_context()
+        query = self.query_input.text
+        if not query.strip():
+            return
+        cursor: tuple[int, int] | None = None
+        if table is not None:
+            try:
+                coord = table.cursor_coordinate
+                cursor = (coord.row, coord.column)
+            except Exception:
+                cursor = None
+        table_info = self._get_active_results_table_info(table, stacked) if table else None
+        history: list[dict[str, Any]] = self._navigation_history
+        history.append(
+            {
+                "query": query,
+                "table_info": table_info,
+                "cursor": cursor,
+                "database": getattr(self, "_query_target_database", None),
+            }
+        )
+        if len(history) > NAVIGATION_HISTORY_LIMIT:
+            del history[: len(history) - NAVIGATION_HISTORY_LIMIT]
+
+    def action_navigate_back(self: ResultsMixinHost) -> None:
+        """Return to the results shown before the last o/O jump."""
+        history: list[dict[str, Any]] = self._navigation_history
+        if not history:
+            self.notify("Nothing to go back to", severity="warning")
+            return
+        entry = history.pop()
+        # Reuse the previous table_info (already FK-primed) so o/O work at once.
+        self._pending_result_table_info = entry["table_info"]
+        self._pending_cursor_restore = entry["cursor"]
+        self._run_navigation_query(entry["query"], entry["database"], record=False)
+
+    def _consume_pending_cursor_restore(self: ResultsMixinHost) -> None:
+        """Move the results cursor to the position saved by navigate_back (once)."""
+        coord = self._pending_cursor_restore
+        if coord is None:
+            return
+        self._pending_cursor_restore = None
+
+        def apply() -> None:
+            try:
+                table = self.results_table
+            except Exception:
+                return
+            if table is None or table.row_count <= 0:
+                return
+            row = max(0, min(coord[0], table.row_count - 1))
+            col = max(0, min(coord[1], max(table.column_count - 1, 0)))
+            try:
+                table.move_cursor(row=row, column=col)
+            except Exception:
+                pass
+
+        # The table was just mounted; setting the cursor synchronously is
+        # overwritten when the DataTable finishes initialising.
+        self.call_after_refresh(apply)
+
     def _run_navigation_query(
-        self: ResultsMixinHost, query: str, database: str | None
+        self: ResultsMixinHost, query: str, database: str | None, *, record: bool = True
     ) -> None:
-        """Inject `query` into the editor and execute it (mirrors explorer's pattern)."""
+        """Inject `query` into the editor and execute it (mirrors explorer's pattern).
+
+        With `record`, the current results are pushed onto the back-stack first.
+        """
+        if record:
+            self._push_navigation_history()
+
         def run_navigation() -> None:
+            # Loading text into the editor focuses it; navigation is driven
+            # from the results pane, so keep the user there.
+            try:
+                results_focused = self.results_table.has_focus
+            except Exception:
+                results_focused = False
             load_unsaved = getattr(self, "_load_unsaved_query_text", None)
             if callable(load_unsaved):
                 load_unsaved(query)
             else:
                 self.query_input.text = query
+            if results_focused:
+                self.results_table.focus()
             if hasattr(self, "_query_target_database"):
                 self._query_target_database = database
             action_execute = getattr(self, "action_execute_query", None)

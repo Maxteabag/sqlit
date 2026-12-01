@@ -213,6 +213,10 @@ class SSMSTUI(
         self._state_machine = UIStateMachine()
         self._last_query_table: dict[str, Any] | None = None
         self._pending_result_table_info: dict[str, Any] | None = None
+        # FK navigation back-stack (o/O push, b pops) and the cursor to restore
+        # once the popped query's results render.
+        self._navigation_history: list[dict[str, Any]] = []
+        self._pending_cursor_restore: tuple[int, int] | None = None
         self._query_target_database: str | None = None  # Target DB for auto-generated queries
         self._restart_requested: bool = False
         # Idle scheduler for background work
@@ -354,6 +358,7 @@ class SSMSTUI(
             count_buffer=self._count_buffer,
             cursor_column_is_foreign_key=cursor_column_is_foreign_key,
             cursor_column_is_foreign_key_target=cursor_column_is_foreign_key_target,
+            has_navigation_history=bool(getattr(self, "_navigation_history", None)),
         )
 
     def _debug_screen_label(self, screen: Any | None) -> str:
