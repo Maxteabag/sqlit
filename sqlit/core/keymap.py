@@ -505,6 +505,7 @@ class DefaultKeymapProvider(KeymapProvider):
             ActionKeyDef("d", "delete_row", "results"),
             ActionKeyDef("o", "navigate_fk", "results"),
             ActionKeyDef("O", "navigate_referrers", "results"),
+            ActionKeyDef("b", "navigate_back", "results"),
             ActionKeyDef("y", "results_yank_leader_key", "results"),
             ActionKeyDef("x", "clear_results", "results"),
             ActionKeyDef("slash", "results_filter", "results"),

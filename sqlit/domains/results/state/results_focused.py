@@ -22,6 +22,13 @@ class ResultsFocusedState(State):
         self.allows("delete_row", has_results, key="d", label="Delete row", help="Delete row (generate DELETE)")
         self.allows("navigate_fk", has_results, key="o", label="FK jump", help="Open row referenced by foreign key")
         self.allows("navigate_referrers", has_results, key="O", label="Refs", help="Show tables referencing this row")
+        self.allows(
+            "navigate_back",
+            lambda app: app.has_navigation_history,
+            key="b",
+            label="Back",
+            help="Back to the results before the last FK jump",
+        )
         self.allows("results_yank_leader_key", has_results, key="y", label="Copy", help="Copy menu (cell/row/all)")
         self.allows("clear_results", has_results, key="x", label="Clear", help="Clear results")
         self.allows("results_filter", has_results, key="slash", label="Filter", help="Filter rows")
@@ -105,6 +112,14 @@ class ResultsFocusedState(State):
                         action="navigate_fk",
                     )
                 )
+            if app.has_navigation_history:
+                left.append(
+                    DisplayBinding(
+                        key=resolve_display_key("navigate_back") or "b",
+                        label="Back",
+                        action="navigate_back",
+                    )
+                )
             if app.cursor_column_is_foreign_key_target:
                 left.append(
                     DisplayBinding(
@@ -157,6 +172,7 @@ class ResultsFocusedState(State):
                 "delete_row",
                 "navigate_fk",
                 "navigate_referrers",
+                "navigate_back",
                 "results_yank_leader_key",
                 "clear_results",
                 "results_filter",

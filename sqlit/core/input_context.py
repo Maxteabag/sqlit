@@ -40,3 +40,4 @@ class InputContext:
     # True when the column under the cursor is referenced by some other table's FK
     # (i.e. pressing the navigate-referrers key would open the picker).
     cursor_column_is_foreign_key_target: bool = False
+    has_navigation_history: bool = False
