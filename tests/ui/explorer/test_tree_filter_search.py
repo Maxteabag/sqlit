@@ -468,3 +468,32 @@ class TestCursorPositionAfterFilterAccept:
             "Cursor ended up on the wrong node after accept. "
             f"Expected 'test-server', got: {cursor.data.get_label_text() if cursor.data else None}"
         )
+
+    def test_accept_match_under_collapsed_ancestors_expands_path(self):
+        """Issue #367: a match beneath collapsed nodes must be made visible
+        on accept, otherwise the cursor falls back to the top of the tree."""
+        host = _MultiDbFilterHost(
+            connection_name="prod",
+            databases=["CS", "Sales"],
+            tables_by_db={"CS": ["cs_user", "cs_session"]},
+        )
+        conn = host.object_tree.root.children[0]
+        dbs_folder = conn.children[0]
+        cs_node = dbs_folder.children[0]
+        tables_folder = cs_node.children[0]
+        for node in (conn, dbs_folder, cs_node, tables_folder):
+            node.is_expanded = False
+
+        self._open_filter(host)
+        self._type(host, "cs_session")
+        assert len(host._tree_filter_matches) == 1
+
+        TreeFilterMixin.action_tree_filter_accept(host)  # type: ignore[arg-type]
+
+        cursor = host.object_tree.selected_node
+        assert host.object_tree.is_node_in_tree(cursor)
+        assert cursor is not None and cursor.data.get_label_text() == "cs_session"
+        ancestor = cursor.parent
+        while ancestor is not None and ancestor is not host.object_tree.root:
+            assert ancestor.is_expanded, f"{ancestor.label} should be expanded"
+            ancestor = ancestor.parent

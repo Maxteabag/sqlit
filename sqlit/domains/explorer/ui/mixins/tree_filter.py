@@ -149,6 +149,10 @@ class TreeFilterMixin:
         if fresh_node is None:
             return
 
+        # The restored tree keeps the pre-filter expansion state, so a match
+        # beneath collapsed nodes would be hidden and move_cursor would land
+        # on the first row (issue #367).
+        self._expand_ancestors(fresh_node)
         _call_after_refresh(self, lambda: self._select_and_activate_after_refresh(fresh_node))
 
     def _select_and_activate_after_refresh(self: TreeFilterMixinHost, node: Any) -> None:
