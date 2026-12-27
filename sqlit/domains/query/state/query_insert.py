@@ -19,6 +19,7 @@ class QueryInsertModeState(State):
         self.allows("autocomplete_accept", help="Accept autocomplete")
         self.allows("quit")
         # Clipboard actions
+        self.allows("find_in_query", help="Find in query")
         self.allows("select_all", help="Select all text")
         self.allows("copy_selection", help="Copy selection")
         self.allows("paste", help="Paste")

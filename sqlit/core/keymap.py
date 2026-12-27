@@ -396,6 +396,7 @@ class DefaultKeymapProvider(KeymapProvider):
             ActionKeyDef("g", "g_leader_key", "query_normal"),
             ActionKeyDef("backspace", "show_history", "query_normal"),
             ActionKeyDef("N", "new_query", "query_normal"),
+            ActionKeyDef("slash", "find_in_query", "query_normal"),
             ActionKeyDef("d", "delete_leader_key", "query_normal"),
             ActionKeyDef("C", "change_line_end_motion", "query_normal"),
             ActionKeyDef("D", "delete_line_end", "query_normal"),
@@ -476,6 +477,7 @@ class DefaultKeymapProvider(KeymapProvider):
             ActionKeyDef("up", "cursor_up", "query_visual_line", primary=False),
             ActionKeyDef("enter", "visual_line_execute", "query_visual_line"),
             # Query (insert mode)
+            ActionKeyDef("ctrl+f", "find_in_query", "query_insert"),
             ActionKeyDef("escape", "exit_insert_mode", "query_insert"),
             ActionKeyDef("ctrl+enter", "execute_query_insert", "query_insert"),
             # autocomplete_accept lives in the 'autocomplete' context below;

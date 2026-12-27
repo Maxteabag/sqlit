@@ -15,6 +15,31 @@ if TYPE_CHECKING:
 class QueryEditingSelectionMixin:
     """Selection-related actions for the query editor."""
 
+    def action_find_in_query(self: QueryMixinHost) -> None:
+        import re
+
+        from textual.widgets.text_area import Selection
+
+        from sqlit.domains.query.ui.screens.query_search import QuerySearchScreen
+
+        editor = self.query_input
+
+        def select_match(term: str | None) -> None:
+            if not term:
+                return
+            pattern = re.compile(re.escape(term), re.IGNORECASE)
+            start = editor.document.get_index_from_location(editor.cursor_location)
+            match = pattern.search(editor.text, start) or pattern.search(editor.text)
+            if match is None:
+                self.notify("No matches in query", severity="warning")
+                return
+            editor.selection = Selection(
+                editor.document.get_location_from_index(match.start()),
+                editor.document.get_location_from_index(match.end()),
+            )
+
+        self.push_screen(QuerySearchScreen(editor.selected_text), select_match)
+
     def _ordered_selection(
         self: QueryMixinHost,
         selection: Selection,
