@@ -40,6 +40,7 @@ class DatabaseType(str, Enum):
     TERADATA = "teradata"
     TRINO = "trino"
     TURSO = "turso"
+    VERTICA = "vertica"
 
 
 # Display order: sqlite first, then by popularity
@@ -55,6 +56,7 @@ DATABASE_TYPE_DISPLAY_ORDER: list[DatabaseType] = [
     DatabaseType.HANA,
     DatabaseType.TERADATA,
     DatabaseType.EXASOL,
+    DatabaseType.VERTICA,
     DatabaseType.SNOWFLAKE,
     DatabaseType.DATABRICKS,
     DatabaseType.BIGQUERY,
