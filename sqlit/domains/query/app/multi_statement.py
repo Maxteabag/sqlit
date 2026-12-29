@@ -1,7 +1,7 @@
 """Multi-statement query execution for sqlit.
 
 This module provides:
-- Statement splitting (handling strings with semicolons)
+- Statement splitting (handling strings and comments with semicolons)
 - Multi-statement execution with stop-on-error
 - Result collection from multiple statements
 """
@@ -20,15 +20,29 @@ if TYPE_CHECKING:
 _DOUBLE_BLANK_LINE_RE = re.compile(r"\r?\n[ \t]*\r?\n[ \t]*\r?\n")
 
 
+def _find_comment_end(sql: str, start: int) -> int | None:
+    """Return where the comment starting at start ends, or None if there is none.
+
+    The newline after a line comment is not part of the comment.
+    """
+    if sql.startswith("--", start):
+        end = sql.find("\n", start)
+        return len(sql) if end == -1 else end
+    if sql.startswith("/*", start):
+        end = sql.find("*/", start + 2)
+        return len(sql) if end == -1 else end + 2
+    return None
+
+
 def _iter_sql_chars(sql: str) -> Iterator[tuple[int, str, bool]]:
-    """Iterate through SQL characters, tracking string literal context.
+    """Iterate through SQL characters, tracking string literal and comment context.
 
     Handles escape sequences (backslash), SQL-style doubled quotes,
-    and PostgreSQL dollar-quoted strings ($$ or $tag$).
+    PostgreSQL dollar-quoted strings ($$ or $tag$), and comments (-- and /* */).
 
     Yields:
-        (index, char, outside_string) tuples where outside_string is True
-        when the character is not inside a string literal.
+        (index, char, outside) tuples where outside is True when the
+        character is not inside a string literal or a comment.
     """
     in_single_quote = False
     in_double_quote = False
@@ -48,6 +62,15 @@ def _iter_sql_chars(sql: str) -> Iterator[tuple[int, str, bool]]:
             else:
                 yield (i, sql[i], False)
                 i += 1
+                continue
+
+        # Quotes and semicolons inside a comment have no meaning
+        if not in_single_quote and not in_double_quote:
+            comment_end = _find_comment_end(sql, i)
+            if comment_end is not None:
+                for index in range(i, comment_end):
+                    yield (index, sql[index], False)
+                i = comment_end
                 continue
 
         char = sql[i]
@@ -97,12 +120,22 @@ def _iter_sql_chars(sql: str) -> Iterator[tuple[int, str, bool]]:
 
 
 def _has_semicolon_outside_strings(sql: str) -> bool:
-    """Check if SQL has semicolons outside of string literals."""
+    """Check if SQL has semicolons outside of string literals and comments."""
     return any(char == ";" and outside for _, char, outside in _iter_sql_chars(sql))
 
 
+def _join_statements(statements: list[str]) -> str:
+    """Join statements with semicolons, keeping each one out of a trailing comment."""
+    parts = [
+        # A semicolon right after "SELECT 1 -- note" would belong to the comment
+        stmt if _has_semicolon_outside_strings(f"{stmt};") else f"{stmt}\n"
+        for stmt in statements[:-1]
+    ]
+    return "; ".join([*parts, *statements[-1:]])
+
+
 def _split_by_semicolons(sql: str) -> list[str]:
-    """Split SQL by semicolons, respecting string literals."""
+    """Split SQL by semicolons, respecting string literals and comments."""
     statements = []
     current: list[str] = []
 
@@ -124,7 +157,7 @@ def _split_by_semicolons(sql: str) -> list[str]:
 
 
 def _split_by_blank_lines(sql: str) -> list[str]:
-    """Split SQL by two consecutive blank lines, respecting string literals.
+    """Split SQL by two consecutive blank lines, respecting string literals and comments.
 
     A blank line is defined as a line containing only whitespace.
     A single blank line remains ordinary SQL formatting; the split occurs only
@@ -180,7 +213,7 @@ def _get_statement_ranges(sql: str) -> list[tuple[str, int, int]]:
     """Get statements with their character ranges in the original SQL.
 
     Splitting strategy (matches split_statements):
-    1. If query contains semicolons (outside strings) → split by semicolons
+    1. If query contains semicolons (outside strings and comments) → split by semicolons
     2. If no semicolons but has two consecutive blank lines → split there
     3. Otherwise → return as single statement
 
@@ -300,21 +333,21 @@ def get_executable_sql(sql: str) -> str:
     executable = [s for s in statements if not is_comment_only_statement(s)]
     if not executable:
         return ""
-    return "; ".join(executable)
+    return _join_statements(executable)
 
 
 def split_statements(sql: str) -> list[str]:
     """Split SQL into individual statements.
 
     Splitting strategy:
-    1. If query contains semicolons (outside strings) → split by semicolons
+    1. If query contains semicolons (outside strings and comments) → split by semicolons
     2. If no semicolons but has two consecutive blank lines → split there
     3. Otherwise → return as single statement
 
     Handles:
     - Multiple statements separated by semicolons
     - Multiple statements separated by two blank lines (when no semicolons)
-    - Semicolons/blank lines inside string literals (preserved)
+    - Semicolons/blank lines inside string literals and comments (preserved)
     - Empty statements (filtered out)
     - Trailing semicolons
 
@@ -363,7 +396,7 @@ def normalize_for_execution(sql: str) -> str:
     if _DOUBLE_BLANK_LINE_RE.search(sql):
         statements = _split_by_blank_lines(sql)
         if len(statements) > 1:
-            return "; ".join(statements)
+            return _join_statements(statements)
 
     # Single statement, return as-is
     return sql

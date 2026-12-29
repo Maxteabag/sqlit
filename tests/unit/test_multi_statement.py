@@ -6,6 +6,8 @@ in a single query, including error handling and result collection.
 
 from __future__ import annotations
 
+import pytest
+
 
 class TestStatementSplitting:
     """Tests for splitting multi-statement queries."""
@@ -444,6 +446,52 @@ SELECT 'other'"""
         assert len(statements) == 2
         assert "line1" in statements[0]
         assert "line2" in statements[0]
+
+
+class TestCommentSplitting:
+    """Tests for quotes, semicolons and blank lines inside comments."""
+
+    @pytest.mark.parametrize(
+        "query, expected",
+        [
+            # Quotes in a comment do not start a string
+            ("-- it's one\nSELECT 1;\nSELECT 2;", ["-- it's one\nSELECT 1", "SELECT 2"]),
+            ('/* 5" pipe */ SELECT 1; SELECT 2', ['/* 5" pipe */ SELECT 1', "SELECT 2"]),
+            ("SELECT 1; -- costs $$\nSELECT 2; SELECT 3", ["SELECT 1", "-- costs $$\nSELECT 2", "SELECT 3"]),
+            # Semicolons in a comment do not end the statement
+            (
+                "DELETE FROM users -- cleanup; ticket 12\nWHERE id = 5;",
+                ["DELETE FROM users -- cleanup; ticket 12\nWHERE id = 5"],
+            ),
+            ("SELECT /* a;\nb; */ 1; SELECT 2", ["SELECT /* a;\nb; */ 1", "SELECT 2"]),
+            # Two blank lines still separate statements, but not inside a comment
+            ("SELECT 1 -- a; b\n\n\nSELECT 2", ["SELECT 1 -- a; b", "SELECT 2"]),
+            ("SELECT /* a\n\n\nb */ 1\n\n\nSELECT 2", ["SELECT /* a\n\n\nb */ 1", "SELECT 2"]),
+            # Comment markers inside a string are text
+            ("SELECT '--'; SELECT '/*'; SELECT 3", ["SELECT '--'", "SELECT '/*'", "SELECT 3"]),
+            # Comments that are never closed end with the text
+            ("SELECT 1; -- it's", ["SELECT 1", "-- it's"]),
+            ("SELECT 1; /* a; b", ["SELECT 1", "/* a; b"]),
+        ],
+    )
+    def test_ignores_comment_content(self, query, expected):
+        """Should only split outside of comments."""
+        from sqlit.domains.query.app.multi_statement import split_statements
+
+        assert split_statements(query) == expected
+
+    def test_trailing_comment_does_not_swallow_next_statement(self):
+        """Joining statements should not move a semicolon into a comment."""
+        from sqlit.domains.query.app.multi_statement import (
+            get_executable_sql,
+            normalize_for_execution,
+            split_statements,
+        )
+
+        query = "SELECT 1 -- first\n\n\nDELETE FROM users"
+
+        assert split_statements(normalize_for_execution(query)) == ["SELECT 1 -- first", "DELETE FROM users"]
+        assert split_statements(get_executable_sql(query)) == ["SELECT 1 -- first", "DELETE FROM users"]
 
 
 class TestNormalizeSqlForExecution:
