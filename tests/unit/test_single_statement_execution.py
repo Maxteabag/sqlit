@@ -25,6 +25,9 @@ from sqlit.domains.query.ui.mixins.query_execution import QueryExecutionMixin
         ("SELECT 1;\n\nSELECT 2", 2, 3, "SELECT 2"),
         ("SELECT *\nFROM users;\nSELECT 2", 1, 5, "SELECT *\nFROM users"),
         ("SELECT 1;   SELECT 2", 0, 10, "SELECT 1"),
+        # Quotes and semicolons in comments do not move the boundaries
+        ("DELETE FROM t -- a; b\nWHERE id = 5; SELECT 2", 0, 3, "DELETE FROM t -- a; b\nWHERE id = 5"),
+        ("-- it's one\nSELECT 1;\nSELECT 2", 2, 3, "SELECT 2"),
     ],
 )
 def test_find_statement_at_cursor_logic(sql: str, row: int, col: int, expected_stmt: str) -> None:
