@@ -37,6 +37,28 @@ def ensure_ssh_tunnel_available() -> None:
         ) from e
 
 
+def _known_host_key(host: str, port: int) -> Any:
+    """Require an already trusted OpenSSH host key; never accept an unknown key."""
+    from paramiko import HostKeys
+
+    lookup = host if port == 22 else f"[{host}]:{port}"
+    keys = HostKeys()
+    for path in (Path.home() / ".ssh" / "known_hosts", Path("/etc/ssh/ssh_known_hosts")):
+        if path.is_file():
+            keys.load(str(path))
+    matches = keys.lookup(lookup)
+    if not matches:
+        raise ValueError(
+            "SSH host key is not trusted in known_hosts. Verify the server fingerprint "
+            "using OpenSSH before connecting with sqlit."
+        )
+    # Prefer modern host key types when more than one trusted key is available.
+    for algorithm in ("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-rsa"):
+        if algorithm in matches:
+            return matches[algorithm]
+    raise ValueError("No supported trusted SSH host key found in known_hosts.")
+
+
 def create_ssh_tunnel(config: ConnectionConfig) -> tuple[Any, str, int]:
     """Create an SSH tunnel for the connection if SSH is enabled.
 
@@ -83,6 +105,8 @@ def create_ssh_tunnel(config: ConnectionConfig) -> tuple[Any, str, int]:
     tunnel = SSHTunnelForwarder(
         (ssh_host, ssh_port),
         remote_bind_address=(remote_host, remote_port),
+        local_bind_address=("127.0.0.1", 0),
+        ssh_host_key=_known_host_key(ssh_host, ssh_port),
         **ssh_kwargs,
     )
     tunnel.start()

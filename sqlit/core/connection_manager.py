@@ -20,6 +20,22 @@ class ConnectionTestResult:
     elapsed_seconds: float
 
 
+def resolve_dynamic_credentials(config: ConnectionConfig) -> ConnectionConfig:
+    """Resolve commands on a copy so short-lived secrets are not persisted."""
+    from sqlit.domains.connections.domain.password_command import run_password_command
+    from sqlit.domains.connections.providers.config_service import normalize_connection_config
+
+    resolved = normalize_connection_config(copy.deepcopy(config))
+    endpoint = resolved.tcp_endpoint
+    if endpoint and endpoint.password is None and endpoint.password_command and resolved.db_type != "postgresql":
+        # PostgreSQL resolves this at the adapter boundary so reconnects and
+        # database switches always fetch a fresh short-lived token.
+        endpoint.password = run_password_command(endpoint.password_command)
+    if resolved.tunnel and resolved.tunnel.auth_type == "password" and resolved.tunnel.password is None and resolved.tunnel.password_command:
+        resolved.tunnel.password = run_password_command(resolved.tunnel.password_command)
+    return resolved
+
+
 class ConnectionManager:
     """Core connection operations independent of the UI."""
 
@@ -44,23 +60,7 @@ class ConnectionManager:
         return config
 
     def _resolve_dynamic_credentials(self, config: ConnectionConfig) -> ConnectionConfig:
-        """Resolve commands on a copy so short-lived secrets are not persisted."""
-        from sqlit.domains.connections.domain.password_command import (
-            run_password_command,
-        )
-        from sqlit.domains.connections.providers.config_service import (
-            normalize_connection_config,
-        )
-
-        resolved = normalize_connection_config(copy.deepcopy(config))
-        endpoint = resolved.tcp_endpoint
-        if endpoint and endpoint.password is None and endpoint.password_command and resolved.db_type != "postgresql":
-            # PostgreSQL resolves this at the adapter boundary so reconnects and
-            # database switches always fetch a fresh short-lived token.
-            endpoint.password = run_password_command(endpoint.password_command)
-        if resolved.tunnel and resolved.tunnel.auth_type == "password" and resolved.tunnel.password is None and resolved.tunnel.password_command:
-            resolved.tunnel.password = run_password_command(resolved.tunnel.password_command)
-        return resolved
+        return resolve_dynamic_credentials(config)
 
     def connect(self, config: ConnectionConfig) -> Any:
         """Create a session for the given config."""

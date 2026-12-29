@@ -4636,6 +4636,7 @@ all = [
     { name = "surrealdb" },
     { name = "teradatasql" },
     { name = "trino" },
+    { name = "vertica-python" },
 ]
 athena = [
     { name = "pyathena" },
@@ -4730,6 +4731,9 @@ trino-kerberos = [
 turso = [
     { name = "libsql" },
 ]
+vertica = [
+    { name = "vertica-python" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -4821,8 +4825,10 @@ requires-dist = [
     { name = "trino", marker = "extra == 'trino'", specifier = ">=0.329.0" },
     { name = "trino", extras = ["gssapi"], marker = "extra == 'trino-gssapi'", specifier = ">=0.329.0" },
     { name = "trino", extras = ["kerberos"], marker = "extra == 'trino-kerberos'", specifier = ">=0.329.0" },
+    { name = "vertica-python", marker = "extra == 'all'", specifier = ">=1.3.0" },
+    { name = "vertica-python", marker = "extra == 'vertica'", specifier = ">=1.3.0" },
 ]
-provides-extras = ["all", "athena", "bigquery", "clickhouse", "cockroachdb", "d1", "databricks", "db2", "duckdb", "exasol", "firebird", "flight", "hana", "impala", "mariadb", "mssql", "mysql", "oracle", "osquery", "postgres", "presto", "redshift", "snowflake", "spanner", "ssh", "surrealdb", "teradata", "trino", "trino-gssapi", "trino-kerberos", "turso"]
+provides-extras = ["all", "athena", "bigquery", "clickhouse", "cockroachdb", "d1", "databricks", "db2", "duckdb", "exasol", "firebird", "flight", "hana", "impala", "mariadb", "mssql", "mysql", "oracle", "osquery", "postgres", "presto", "redshift", "snowflake", "spanner", "ssh", "surrealdb", "teradata", "trino", "trino-gssapi", "trino-kerberos", "turso", "vertica"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -5442,6 +5448,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63", size = 458972, upload-time = "2026-09-15T19:29:36.253Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
+]
+
+[[package]]
+name = "vertica-python"
+version = "1.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "python-dateutil" },
+    { name = "six" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/29/25/a86f25e00bfeccf0cf22ac9a727d055d061d49e757dabadc37710f9b567c/vertica-python-1.4.0.tar.gz", hash = "sha256:542078ae2fedee694adedb04d81c6edc277b87ed7440302942107d86a0bcd445", size = 110416, upload-time = "2024-07-22T07:02:34.22Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/96/7e/adc6a46263a48e0270b0bc6ddab60c6a70766103f37ec4591ef78f0221db/vertica_python-1.4.0-py3-none-any.whl", hash = "sha256:50fecd7687f4b0b9f6dee6e2b35c195af2a4f702ece01bd12e080b51756e000b", size = 191824, upload-time = "2024-07-22T07:02:32.184Z" },
 ]
 
 [[package]]

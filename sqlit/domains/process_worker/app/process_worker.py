@@ -34,9 +34,9 @@ def _open_worker_log() -> Any | None:
     except OSError:
         return None
 
+from sqlit.core.connection_manager import resolve_dynamic_credentials
 from sqlit.domains.connections.domain.config import ConnectionConfig
 from sqlit.domains.connections.providers.catalog import get_provider
-from sqlit.domains.connections.providers.config_service import normalize_connection_config
 from sqlit.domains.connections.providers.model import (
     IndexInspector,
     ProcedureInspector,
@@ -126,8 +126,11 @@ class _WorkerState:
         query = str(message.get("query", ""))
         max_rows = message.get("max_rows", None)
         config_payload = message.get("config", {})
-        config = ConnectionConfig.from_dict(config_payload)
-        config = normalize_connection_config(config)
+        try:
+            config = resolve_dynamic_credentials(ConnectionConfig.from_dict(config_payload))
+        except Exception as exc:
+            self.send({"type": "error", "id": query_id, "message": str(exc)})
+            return
         db_type = str(message.get("db_type") or config.db_type or "").strip()
         if not db_type:
             self.send(
@@ -275,8 +278,11 @@ class _WorkerState:
         database = message.get("database")
         schema = message.get("schema")
         config_payload = message.get("config", {})
-        config = ConnectionConfig.from_dict(config_payload)
-        config = normalize_connection_config(config)
+        try:
+            config = resolve_dynamic_credentials(ConnectionConfig.from_dict(config_payload))
+        except Exception as exc:
+            self.send({"type": "error", "id": query_id, "message": str(exc)})
+            return
         db_type = str(message.get("db_type") or config.db_type or "").strip()
         if not db_type:
             self.send(
@@ -378,8 +384,11 @@ class _WorkerState:
             return
         database = message.get("database")
         config_payload = message.get("config", {})
-        config = ConnectionConfig.from_dict(config_payload)
-        config = normalize_connection_config(config)
+        try:
+            config = resolve_dynamic_credentials(ConnectionConfig.from_dict(config_payload))
+        except Exception as exc:
+            self.send({"type": "error", "id": query_id, "message": str(exc)})
+            return
         db_type = str(message.get("db_type") or config.db_type or "").strip()
         if not db_type:
             self.send(
