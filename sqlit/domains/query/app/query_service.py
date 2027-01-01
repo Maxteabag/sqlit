@@ -15,9 +15,6 @@ if TYPE_CHECKING:
     from sqlit.domains.connections.domain.config import ConnectionConfig
     from sqlit.shared.core.protocols import HistoryStoreProtocol, QueryExecutorProtocol
 
-# Query types that return result sets (SELECT-like queries)
-SELECT_KEYWORDS = frozenset(["SELECT", "WITH", "SHOW", "DESCRIBE", "EXPLAIN", "PRAGMA"])
-
 # DML statements that may carry a RETURNING clause — when present they produce a result set.
 _DML_KEYWORDS = frozenset(["INSERT", "UPDATE", "DELETE", "MERGE"])
 _RETURNING_RE = re.compile(r"(?is)\bRETURNING\b\s+\S")
@@ -76,33 +73,21 @@ class KeywordQueryAnalyzer:
         we check the last statement to determine if results should be returned.
         Uses the same splitting logic as multi_statement.split_statements.
         """
-        from sqlit.domains.query.editing.comments import (
-            is_comment_line,
-            is_comment_only_statement,
-        )
+        from sqlit.domains.connections.providers.adapters.base import SELECT_KEYWORDS, _first_keyword
 
         from .multi_statement import split_statements
 
-        statements = split_statements(query)
-        if not statements:
-            return QueryKind.NON_QUERY
-
-        # Filter out comment-only statements and find the last actual SQL statement
-        for stmt in reversed(statements):
-            if is_comment_only_statement(stmt):
+        # Find the last statement that is more than comments
+        for stmt in reversed(split_statements(query)):
+            first_word = _first_keyword(stmt)
+            if not first_word:
                 continue
-            # Found a statement with actual SQL - get first non-comment line
-            lines = [line.strip() for line in stmt.split("\n") if line.strip()]
-            non_comment_lines = [line for line in lines if not is_comment_line(line)]
-            if non_comment_lines:
-                first_line = non_comment_lines[0].upper()
-                first_word = first_line.split()[0] if first_line else ""
-                if first_word in SELECT_KEYWORDS:
-                    return QueryKind.RETURNS_ROWS
-                # DML with a RETURNING clause produces a result set too.
-                if first_word in _DML_KEYWORDS and _RETURNING_RE.search(stmt):
-                    return QueryKind.RETURNS_ROWS
-                return QueryKind.NON_QUERY
+            if first_word in SELECT_KEYWORDS:
+                return QueryKind.RETURNS_ROWS
+            # DML with a RETURNING clause produces a result set too.
+            if first_word in _DML_KEYWORDS and _RETURNING_RE.search(stmt):
+                return QueryKind.RETURNS_ROWS
+            return QueryKind.NON_QUERY
 
         return QueryKind.NON_QUERY
 
