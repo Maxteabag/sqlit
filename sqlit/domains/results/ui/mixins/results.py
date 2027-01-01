@@ -255,6 +255,18 @@ class ResultsMixin:
             trimmed = trimmed.split(".")[-1]
         return trimmed.lower()
 
+    def _quote_table_columns(
+        self: ResultsMixinHost, columns: list[str], table_info: dict[str, Any] | None
+    ) -> list[str]:
+        """Quote the result columns that are columns of the table, so ``order`` or ``userId`` can go into a query."""
+        names = [col.name for col in (table_info or {}).get("columns", [])]
+        by_normalized = {self._normalize_column_name(name): name for name in names}
+        quoted = []
+        for column in columns:
+            name = column if column in names else by_normalized.get(self._normalize_column_name(column))
+            quoted.append(column if name is None else self.current_provider.dialect.quote_identifier(name))
+        return quoted
+
     def _get_active_results_table_info(
         self: ResultsMixinHost,
         table: SqlitDataTable | None,
@@ -1401,6 +1413,8 @@ class ResultsMixin:
                 if col.is_primary_key:
                     pk_column_names.add(self._normalize_column_name(col.name))
 
+        quoted_columns = self._quote_table_columns(columns, table_info)
+
         # Build WHERE clause - prefer PK columns, fall back to all columns
         where_parts = []
         for i, col in enumerate(columns):
@@ -1410,13 +1424,13 @@ class ResultsMixin:
                     continue
                 val = row_values[i]
                 if val is None:
-                    where_parts.append(f"{col} IS NULL")
+                    where_parts.append(f"{quoted_columns[i]} IS NULL")
                 else:
-                    where_parts.append(f"{col} = {sql_value(val)}")
+                    where_parts.append(f"{quoted_columns[i]} = {sql_value(val)}")
 
         # If no where parts (no PKs matched result columns), fall back to all columns
         if not where_parts:
-            for i, col in enumerate(columns):
+            for i, col in enumerate(quoted_columns):
                 if i < len(row_values):
                     val = row_values[i]
                     if val is None:
@@ -1510,6 +1524,8 @@ class ResultsMixin:
                 if col.is_primary_key:
                     pk_column_names.add(self._normalize_column_name(col.name))
 
+        quoted_columns = self._quote_table_columns(columns, table_info)
+
         # Build WHERE clause - prefer PK columns, fall back to all columns
         where_parts = []
         for i, col in enumerate(columns):
@@ -1519,13 +1535,13 @@ class ResultsMixin:
                     continue
                 val = row_values[i]
                 if val is None:
-                    where_parts.append(f"{col} IS NULL")
+                    where_parts.append(f"{quoted_columns[i]} IS NULL")
                 else:
-                    where_parts.append(f"{col} = {sql_value(val)}")
+                    where_parts.append(f"{quoted_columns[i]} = {sql_value(val)}")
 
         # If no where parts (no PKs matched result columns), fall back to all columns
         if not where_parts:
-            for i, col in enumerate(columns):
+            for i, col in enumerate(quoted_columns):
                 if i < len(row_values):
                     val = row_values[i]
                     if val is None:
@@ -1536,10 +1552,10 @@ class ResultsMixin:
         where_clause = " AND ".join(where_parts)
 
         # Generate UPDATE query with empty placeholder for the new value
-        query = f"UPDATE {qualified_name} SET {column_name} = '' WHERE {where_clause};"
+        query = f"UPDATE {qualified_name} SET {quoted_columns[cursor_col]} = '' WHERE {where_clause};"
 
         # Find position inside the empty quotes (after "SET column = '")
-        set_prefix = f"SET {column_name} = '"
+        set_prefix = f"SET {quoted_columns[cursor_col]} = '"
         cursor_pos = query.find(set_prefix) + len(set_prefix)
 
         def load_edit_query() -> None:
