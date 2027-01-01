@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +11,10 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from sqlit.domains.connections.domain.config import ConnectionConfig
 
-SELECT_KEYWORDS = frozenset(["SELECT", "WITH", "SHOW", "DESCRIBE", "EXPLAIN", "PRAGMA"])
+# First keywords of the statements that return rows. FROM is a query without SELECT (DuckDB, BigQuery), SUMMARIZE is DuckDB's.
+SELECT_KEYWORDS = frozenset(
+    ["SELECT", "WITH", "VALUES", "TABLE", "FROM", "SHOW", "DESCRIBE", "DESC", "SUMMARIZE", "EXPLAIN", "PRAGMA"]
+)
 
 
 def _strip_leading_sql_comments(query: str) -> str:
@@ -34,10 +38,15 @@ def _strip_leading_sql_comments(query: str) -> str:
 
 
 def _first_keyword(query: str) -> str:
-    """Return the first SQL token, ignoring whitespace and leading comments."""
+    """Return the first SQL keyword, ignoring leading comments and parentheses.
+
+    The keyword can be followed by something else than whitespace: ``SELECT*FROM t``.
+    """
     remaining = _strip_leading_sql_comments(query)
-    parts = remaining.split(maxsplit=1)
-    return parts[0].rstrip(";").upper() if parts else ""
+    while remaining.startswith("("):
+        remaining = _strip_leading_sql_comments(remaining[1:])
+    match = re.match(r"\w+", remaining)
+    return match.group().upper() if match else ""
 
 
 def resolve_file_path(path_str: str) -> Path:
